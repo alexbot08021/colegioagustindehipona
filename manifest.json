@@ -1,0 +1,21 @@
+{
+ "name": "Santa rumbo a Coatzintla",
+ "short_name": "Santa",
+ "lang": "es-MX",
+ "start_url": "/",
+ "display": "standalone",
+ "background_color": "#02050d",
+ "theme_color": "#02050d",
+ "icons": [
+  {
+   "src": "icono-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icono-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}

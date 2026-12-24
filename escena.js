@@ -3,6 +3,8 @@ const T = THREE, V = (x, y, z) => new T.Vector3(x, y, z);
 const msg = document.getElementById('load');
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const canvas = document.getElementById('c');
+const tactil = matchMedia('(pointer:coarse)').matches, movil = tactil && Math.min(screen.width, screen.height) < 600;
+const ancho = () => canvas.clientWidth || innerWidth, altoP = () => canvas.clientHeight || innerHeight;
 let R;
 try { R = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
 catch (e) { msg.textContent = 'Este navegador no tiene WebGL activo, necesario para ver la escena.'; throw e; }
@@ -260,7 +262,7 @@ const NP = 1500; const dust = new T.Points(new T.BufferGeometry(), new T.ShaderM
 { const s = new Float32Array(NP * 4); let q = 7; for (let i = 0; i < s.length; i++) { q = q * 16807 % 2147483647; s[i] = q / 2147483647; } dust.geometry.setAttribute('position', new T.BufferAttribute(new Float32Array(NP * 3), 3)); dust.geometry.setAttribute('s', new T.BufferAttribute(s, 4)); dust.frustumCulled = false; flight.add(dust); }
 
 /* ---------- Luces ---------- */
-const sunL = new T.DirectionalLight(0xffffff, 4); sunL.castShadow = true; sunL.shadow.mapSize.set(2048, 2048); Object.assign(sunL.shadow.camera, { left: -4, right: 9, top: 5, bottom: -5, near: 1, far: 50 }); sunL.shadow.bias = -.0006; sunL.shadow.normalBias = .018; sunL.shadow.radius = 4;
+const sunL = new T.DirectionalLight(0xffffff, 4); sunL.castShadow = true; sunL.shadow.mapSize.set(movil ? 1024 : 2048, movil ? 1024 : 2048); Object.assign(sunL.shadow.camera, { left: -4, right: 9, top: 5, bottom: -5, near: 1, far: 50 }); sunL.shadow.bias = -.0006; sunL.shadow.normalBias = .018; sunL.shadow.radius = 4;
 const key = new T.DirectionalLight(0xffe2c4, 1.6), rim = new T.DirectionalLight(0x6fb0ff, 1.4), hemi = new T.HemisphereLight(0x223a66, 0x3c7fd6, .8), lamp = new T.PointLight(0xffa03c, 2.2, 4.5, 1.6);
 key.position.set(5, 5, 9); rim.position.set(-6, 1, -5); lamp.position.set(1.05, 1.62, .46); flight.add(lamp); sunL.target.position.set(2.5, 1, 0); scene.add(sunL, sunL.target, key, rim, hemi);
 { // reflejos: arriba espacio, abajo tierra azul, un sol y dos paneles suaves
@@ -344,6 +346,7 @@ const E_ = 659.3, F_ = 698.5, G_ = 784, C_ = 523.3, D_ = 587.3, NOTAS = [[E_, 1]
 const tocar = () => { if (!sonando || document.hidden) { tnext = 0; return; } if (tnext < AC.currentTime) tnext = AC.currentTime + .1; while (tnext < AC.currentTime + .6) { const [f, b] = NOTAS[paso++ % NOTAS.length], at = tnext - AC.currentTime; tin(f * 2, .045, at, 1.4); for (let i = 0; i < b * 2; i++) casc(at + i * .165); tnext += b * .33; } };
 
 /* ---------- Tablero y mapa ---------- */
+document.getElementById('ver').onclick = e => { const c = document.getElementById('panel').classList.toggle('mini'); e.currentTarget.setAttribute('aria-expanded', !c); e.currentTarget.setAttribute('aria-label', c ? 'Mostrar mapa' : 'Ocultar mapa'); };
 const $ = i => document.getElementById(i), mapa = $('mapa'), mx = mapa.getContext('2d'); let base = null, tUI = 0;
 const LA1 = 90, LA0 = -40; const xy = (n, w, h) => [(Math.atan2(n.x, n.z) / (2 * Math.PI) + .5) * w, (LA1 - Math.asin(T.MathUtils.clamp(n.y, -1, 1)) / rad) / (LA1 - LA0) * h];
 const pintaMapa = () => {
@@ -356,7 +359,7 @@ const pintaMapa = () => {
 };
 const reloj12 = h => { const m = Math.round(h * 60) % 1440, H = m / 60 | 0; return `${H % 12 || 12}:${String(m % 60).padStart(2, '0')} ${H < 12 ? 'a. m.' : 'p. m.'}`; };
 const falta = h => { const m = Math.max(0, Math.ceil(h * 60)); return m >= 1440 ? `${m / 1440 | 0} d ${(m % 1440) / 60 | 0} h` : m >= 60 ? `${m / 60 | 0} h ${m % 60} min` : `${m} min`; };
-const tablero = () => {
+const tablero = () => { acomoda();
   const k = Math.min(NP_ - 2, prog | 0), u = prog - k, sig = PARADAS[k + 1], km = (LEG.slice(0, k).reduce((a, b) => a + b, 0) + u * LEG[k]) * KM, antes = modo === 'vivo' && hora < 10;
   $('tit').textContent = llego ? '¡Santa llegó a Coatzintla!' : antes ? 'Santa prepara el trineo' : u < .02 ? `Santa está en ${PARADAS[k][0]}` : `Rumbo a ${sig[0]}`;
   $('l1').textContent = llego ? '¡Feliz Navidad!' : antes ? `Sale del Polo Norte a las 10:00 a. m. (${falta(10 - hora)})` : u < .02 ? `Sigue ${sig[0]}, ${reloj12(sig[3])}` : `${modo === 'vivo' ? 'Llega ahí' : `Son las ${reloj12(hora)} · llega`} a las ${reloj12(sig[3])}`.replace(/las 1:/g, 'la 1:');
@@ -372,12 +375,17 @@ const down = pass('uniform float th;vec3 s(vec2 o){vec3 c=min(texture2D(a,u+o*px
 const upP = pass('void main(){vec3 c=texture2D(a,u).rgb*4.;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){if(i==0&&j==0)continue;c+=texture2D(a,u+vec2(float(i),float(j))*px).rgb*((i==0||j==0)?2.:1.);}gl_FragColor=vec4(c/16.*.82,1.);}', { a: { value: null }, px: { value: new T.Vector2() } }); upP.blending = T.AdditiveBlending; upP.transparent = true;
 const fin = pass(`uniform sampler2D b;uniform float ex,t;vec3 aces(vec3 v){v=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.432951)+.238081);return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
 void main(){vec3 c=texture2D(a,u).rgb+texture2D(b,u).rgb*.16;vec2 q=u-.5;c*=1.-dot(q,q)*.55;c=aces(c*ex*1.25);c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.08);c=pow(max(c,0.),vec3(1./2.2));c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+t)*43758.5)-.5)/170.;gl_FragColor=vec4(c,1.);}`, { a: { value: null }, b: { value: null }, px: { value: new T.Vector2() }, ex: { value: 1 }, t: { value: 0 } });
-let pr = Math.min(devicePixelRatio || 1, 2);
+let pr = Math.min(devicePixelRatio || 1, movil ? 1.6 : tactil ? 1.5 : 2);
 const size = () => {
-  const w = innerWidth, h = innerHeight; R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; const W = Math.max(2, w * pr | 0), H = Math.max(2, h * pr | 0);
-  main?.dispose(); mips.forEach(m => m.dispose()); main = new T.WebGLRenderTarget(W, H, { ...rtO, depthBuffer: true, samples: 4 }); mips = []; for (let i = 1; i < 8 && (H >> i) > 4; i++) mips.push(new T.WebGLRenderTarget(Math.max(2, W >> i), H >> i, rtO)); dust.material.uniforms.px.value = H * .75; first = true;
+  const w = ancho(), h = altoP(); R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; const W = Math.max(2, w * pr | 0), H = Math.max(2, h * pr | 0);
+  main?.dispose(); mips.forEach(m => m.dispose()); main = new T.WebGLRenderTarget(W, H, { ...rtO, depthBuffer: true, samples: tactil ? 2 : 4 }); mips = []; for (let i = 1; i < 8 && (H >> i) > 4; i++) mips.push(new T.WebGLRenderTarget(Math.max(2, W >> i), H >> i, rtO)); dust.material.uniforms.px.value = H * .75; first = true;
 };
-addEventListener('resize', size); size();
+let rT; const cambia = () => { clearTimeout(rT); rT = setTimeout(size, 120); };
+addEventListener('orientationchange', cambia); const ojo = new ResizeObserver(cambia); size(); ojo.observe(canvas);
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); R.setAnimationLoop(null); msg.textContent = 'El navegador pausó la escena. Toca para volver a cargarla.'; msg.classList.remove('off'); msg.style.pointerEvents = 'auto'; msg.onclick = () => location.reload(); });
+// deja a Santa en el espacio libre entre el tablero y los botones
+let ox = 0, oy = 0, oxT = 0, oyT = 0; const acomoda = () => { const w = ancho(), h = altoP(), p = document.getElementById('panel').getBoundingClientRect(), b = document.getElementById('abajo').getBoundingClientRect();
+  if (w / h < .95) { oxT = 0; oyT = T.MathUtils.clamp(((p.bottom + b.top) / 2 - h / 2) / h + (foco ? .06 : .02), -.12, .14); } else if (h < 520) { oxT = foco ? .06 : .13; oyT = foco ? -.02 : 0; } else { oxT = 0; oyT = .06; } };
 const draw = (m, t) => { quad.material = m; R.setRenderTarget(t); R.render(qs, qc); };
 const tmp = V();
 let waveT = 0, bank = 0;
@@ -389,9 +397,9 @@ const frame = (t, dt) => {
   gallop(calm ? .35 : t); waveT = Math.max(0, waveT - dt); const wv = Math.min(1, waveT); armW.rotation.x = Math.sin(t * (3.1 + 0 * wv)) * .13 * sw + Math.sin(t * 9) * .20 * wv; herd.forEach(d => d.jump += dt); trip(t, dt); juego(t, dt); drops(dt); puffs(t); armW.rotation.z = -.05 + Math.sin(t * 1.5) * .04 * sw;
   santa.rotation.z = Math.sin(t * 1.8) * .014 * sw; 
   // camara
-  const g = goal(); cP.lerp(g.p, kc); cT.lerp(g.t, kc); cF += (g.f - cF) * kc; az += (azT - az) * Math.min(1, dt * 7 + (first ? 1 : 0)); el += (elT - el) * Math.min(1, dt * 7 + (first ? 1 : 0)); zoom += (zT - zoom) * Math.min(1, dt * 7 + (first ? 1 : 0)); first = false;
+  const g = goal(); cP.lerp(g.p, kc); cT.lerp(g.t, kc); if (first) { acomoda(); ox = oxT; oy = oyT; } cF += (g.f - cF) * kc; az += (azT - az) * Math.min(1, dt * 7 + (first ? 1 : 0)); el += (elT - el) * Math.min(1, dt * 7 + (first ? 1 : 0)); zoom += (zT - zoom) * Math.min(1, dt * 7 + (first ? 1 : 0)); first = false;
   tmp.copy(cP).sub(cT); const r = tmp.length() * zoom, a0 = Math.atan2(tmp.x, tmp.z) + az + Math.sin(t * .17) * .05 * sw, e0 = T.MathUtils.clamp(Math.asin(tmp.y / tmp.length()) + el + Math.sin(t * .23) * .018 * sw, -.5, 1.1);
-  cam.position.set(Math.sin(a0) * Math.cos(e0), Math.sin(e0), Math.cos(a0) * Math.cos(e0)).multiplyScalar(r).add(cT); cam.fov = cF; const iw = innerWidth, ih = innerHeight; if (iw / ih >= .95) cam.setViewOffset(iw, ih, 0, -.06 * ih, iw, ih); else cam.clearViewOffset(); cam.up.set(.015, 1, 0); cam.lookAt(cT); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  cam.position.set(Math.sin(a0) * Math.cos(e0), Math.sin(e0), Math.cos(a0) * Math.cos(e0)).multiplyScalar(r).add(cT); cam.fov = cF; const iw = ancho(), ih = altoP(), kO = Math.min(1, dt * 4); ox += (oxT - ox) * kO; oy += (oyT - oy) * kO; cam.setViewOffset(iw, ih, -ox * iw, -oy * ih, iw, ih); cam.up.set(.015, 1, 0); cam.lookAt(cT); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   // mirada
   const ha = Math.atan2(-(cam.position.z), cam.position.x + .1), turn = T.MathUtils.clamp(ha, -.75, .75) * .72; head.rotation.y = turn + Math.sin(t * .8) * .04 * sw; head.rotation.x = 0; head.rotation.z = .01 + Math.sin(t * 1.3) * .025 * sw;
   const rest = T.MathUtils.clamp(ha - head.rotation.y, -.42, .42); eyes.forEach(e => e.rotation.set(0, rest, 0)); const bl = calm ? 0 : Math.max(0, 1 - Math.abs((t % 4.3) - 4.1) * 11); lids.forEach(l => l.rotation.z = .30 - bl * 1.15);
@@ -416,22 +424,22 @@ canvas.onpointermove = e => { const p = pts.get(e.pointerId);
   if (pts.size > 1) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zT = T.MathUtils.clamp(zT * pinch / d, .6, 1.9); pinch = d; return; }
   azT = T.MathUtils.clamp(azT - dx * .005, -1.5, 1.3); elT = T.MathUtils.clamp(elT + dy * .004, -.6, .8); };
 const zona = (p, w, h, d, x, y, z, f) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d)); o.visible = false; o.position.set(x, y, z); p.add(o); o.userData.f = f; return o; };
-const globo = $('globo'); let gT; const decir = (txt, x, y) => { globo.textContent = txt; globo.style.left = T.MathUtils.clamp(x, 90, innerWidth - 90) + 'px'; globo.style.top = Math.max(60, y - 26) + 'px'; globo.classList.add('on'); clearTimeout(gT); gT = setTimeout(() => globo.classList.remove('on'), 2200); };
+const globo = $('globo'); let gT; const decir = (txt, x, y) => { globo.textContent = txt; globo.style.left = T.MathUtils.clamp(x, 90, ancho() - 90) + 'px'; globo.style.top = Math.max(60, y - 26) + 'px'; globo.classList.add('on'); clearTimeout(gT); gT = setTimeout(() => globo.classList.remove('on'), 2200); };
 const FR = ['¡Jo, jo, jo!', '¡Feliz Navidad!', '¡Ya casi llego a Coatzintla!', '¡Pórtense bien!']; let fr = 0; const RN = ['Trueno', 'Relámpago', 'Bromista', 'Cupido', 'Cometa', 'Alegre', 'Bailarín', 'Saltarín', 'Rodolfo'];
 const zonas = [zona(santa, .8, 1.5, 1, .1, .7, 0, (x, y) => { waveT = 2.4; decir(llego ? '¡Llegué! ¡Feliz Navidad, Coatzintla!' : FR[fr++ % FR.length], x, y); }), zona(sled, 1.0, 1.6, 1.1, -1.1, 1.1, 0, () => soltar()), ...herd.map((d, i) => zona(d.g, 2.0, 2.2, .5, .25, 1.1, 0, (x, y) => { if (d === dorm) { acercar(); rasca(.06, x, y); return; } d.jump = 0; decir(RN[i], x, y); tin(2093, .09); tin(2637, .08, .1); }))];
-const ray = new T.Raycaster(), toca = (x, y) => { ray.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), cam); const h = ray.intersectObjects(zonas, false)[0]; if (h) h.object.userData.f(x, y); return !!h; };
+const ray = new T.Raycaster(), toca = (x, y) => { ray.setFromCamera(new T.Vector2(x / ancho() * 2 - 1, 1 - y / altoP() * 2), cam); const h = ray.intersectObjects(zonas, false)[0]; if (h) h.object.userData.f(x, y); return !!h; };
 
 /* ---------- Juego: despertar al reno dormido ---------- */
 let ult = null, espera = 10, avance = 0, sueno = 0, puntos = 0, previo = -1, chispa = 0;
 const tarj = $('juego'), POS = [0, 2, 4, 6, 8];
 const enfoque = () => { const d = dorm, y = pathY(d.x), al = cam.aspect < .95; return { t: V(d.x + (al ? .38 : .30), y + (al ? .55 : .72), d.z + .95), p: V(d.x + (al ? 2.3 : 2.15), y + 1.55, d.z + (al ? 5.3 : 4.3)), f: al ? 46 : 40 }; };
-const pintaJuego = () => { tarj.classList.toggle('on', !!dorm); tarj.classList.toggle('cerca', foco); document.body.classList.toggle('rascando', foco && !!dorm); if (!dorm) return; const n = RN[herd.indexOf(dorm)]; $('jt').textContent = foco ? `¡Rasca a ${n}!` : `¡${n} se quedó dormido!`; $('js').textContent = foco ? 'Pasa el dedo o el mouse sobre el reno, o toca el botón varias veces' : 'Ráscalo para que despierte y siga el viaje'; $('jb').textContent = foco ? '¡Rasca, rasca!' : 'Rascar al reno'; };
+const pintaJuego = () => { tarj.classList.toggle('on', !!dorm); tarj.classList.toggle('cerca', foco); document.body.classList.toggle('rascando', foco && !!dorm); document.body.classList.toggle('durmiendo', !!dorm); if (!dorm) return; const n = RN[herd.indexOf(dorm)]; $('jt').textContent = foco ? `¡Rasca a ${n}!` : `¡${n} se quedó dormido!`; $('js').textContent = foco ? 'Pasa el dedo o el mouse sobre el reno, o toca el botón varias veces' : 'Ráscalo para que despierte y siga el viaje'; $('jb').textContent = foco ? '¡Rasca, rasca!' : 'Rascar al reno'; };
 const dormir = i => { if (dorm) return; if (i === undefined) { do i = POS[Math.random() * POS.length | 0]; while (i === previo); } previo = i; dorm = herd[i]; avance = 0; sueno = 0; $('jp').style.width = '0%'; tin(523, .08, 0, 1.6); tin(392, .08, .3, 1.8); pintaJuego(); };
 const acercar = () => { if (!dorm || foco) return; endIntro(); foco = true; azT = elT = 0; zT = 1; pintaJuego(); };
 const corazon = (x, y) => { const e = document.createElement('i'); e.className = 'cor'; e.style.left = x + (Math.random() * 50 - 25) + 'px'; e.style.top = y - 10 + 'px'; e.style.setProperty('--g', (Math.random() * 60 - 30) + 'deg'); e.style.color = ['#ff4d63', '#ffd05c', '#fff'][Math.random() * 3 | 0]; document.body.append(e); setTimeout(() => e.remove(), 1000); };
-const despierta = gano => { const d = dorm; dorm = null; d.jump = 0; d.zz = 0; espera = 14 + Math.random() * 8; const x = innerWidth / 2, y = innerHeight * .42; if (gano) { puntos++; $('jn').textContent = puntos; $('marca').hidden = false; decir(`¡${RN[herd.indexOf(d)]} despertó!`, x, y); for (let i = 0; i < 16; i++) setTimeout(() => corazon(x + Math.random() * 240 - 120, y + Math.random() * 120), i * 35); [1047, 1319, 1568, 2093].forEach((f, i) => tin(f, .1, i * .11)); } pintaJuego(); setTimeout(() => { if (!dorm) { foco = false; pintaJuego(); } }, 1500); };
+const despierta = gano => { const d = dorm; dorm = null; d.jump = 0; d.zz = 0; espera = 14 + Math.random() * 8; const x = ancho() / 2, y = altoP() * .42; if (gano) { puntos++; $('jn').textContent = puntos; $('marca').hidden = false; decir(`¡${RN[herd.indexOf(d)]} despertó!`, x, y); for (let i = 0; i < 16; i++) setTimeout(() => corazon(x + Math.random() * 240 - 120, y + Math.random() * 120), i * 35); [1047, 1319, 1568, 2093].forEach((f, i) => tin(f, .1, i * .11)); } pintaJuego(); setTimeout(() => { if (!dorm) { foco = false; pintaJuego(); } }, 1500); };
 const rasca = (q, x, y) => { if (!dorm) return; avance = Math.min(1, avance + q); sueno = 0; dorm.zz = 1; $('jp').style.width = avance * 100 + '%'; const n = performance.now(); if (x !== undefined && n - chispa > 90) { chispa = n; corazon(x, y); tin(1500 + avance * 1200, .03, 0, .2); } if (avance >= 1) despierta(true); };
-$('jb').onclick = e => { if (!foco) return acercar(); rasca(.13, innerWidth / 2, innerHeight * .45); };
+$('jb').onclick = e => { if (!foco) return acercar(); rasca(.13, ancho() / 2, altoP() * .45); };
 // letras Z que flotan sobre el reno dormido
 const zetas = (() => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.font = '900 80px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#12306b'; x.strokeText('Z', 48, 50); x.fillStyle = '#fff'; x.fillText('Z', 48, 50); const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; return [0, 1, 2].map(i => { const s = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, color: new T.Color(1.4, 1.4, 1.4) })); s.visible = false; s.userData.i = i; flight.add(s); return s; }); })();
 const juego = (t, dt) => {
@@ -439,7 +447,7 @@ const juego = (t, dt) => {
   if (dorm) { sueno += dt; if (sueno > 1.5 && avance > 0) { avance = Math.max(0, avance - dt * .06); $('jp').style.width = avance * 100 + '%'; } if (sueno > 45) despierta(false); } else if (!foco && !llego && (espera -= dt) < 0) dormir();
   zetas.forEach(s => { s.visible = !!dorm && dorm.s > .3; if (!s.visible) return; const f = (t * .38 + s.userData.i / 3) % 1; s.position.set(dorm.g.position.x + 1.05 + Math.sin(f * 5 + s.userData.i) * .10 - f * .25, dorm.g.position.y + 1.45 + f * .85, dorm.g.position.z + .4); s.scale.setScalar(.14 + f * .22); s.material.opacity = Math.sin(f * Math.PI) ** .6; });
 };
-const sobre = (x, y) => { ray.setFromCamera(new T.Vector2(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2), cam); return !!dorm && ray.intersectObject(zonas[2 + herd.indexOf(dorm)], false).length > 0; };
+const sobre = (x, y) => { ray.setFromCamera(new T.Vector2(x / ancho() * 2 - 1, 1 - y / altoP() * 2), cam); return !!dorm && ray.intersectObject(zonas[2 + herd.indexOf(dorm)], false).length > 0; };
 let ini = null; canvas.addEventListener('pointerdown', e => { ini = pts.size > 1 ? null : [e.clientX, e.clientY]; });
 canvas.onpointerup = canvas.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && ini && Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) < 8) toca(e.clientX, e.clientY); };
 const ponModo = m => { modo = m; snap = true; if (m === 'tour') tau = 0; document.querySelectorAll('[data-m]').forEach(o => o.setAttribute('aria-pressed', o.dataset.m === m)); tablero(); };
@@ -450,7 +458,7 @@ $('son').onclick = async () => { try { AC ||= new (window.AudioContext || window
 canvas.addEventListener('wheel', e => { endIntro(); e.preventDefault(); zT = T.MathUtils.clamp(zT * Math.exp(e.deltaY * .001), .6, 1.9); }, { passive: false });
 
 window.__s = { frame, dormir, acercar, rasca, juego, get dorm() { return dorm; }, tablero, toca, soltar, viaje: (m, v) => { modo = m; snap = true; if (m === 'tour') tau = v * TOTAL; else window.__skew = v - (Date.now() - T0) / 3600e3; }, set: (v, l) => { view = v; luz = LUZ[l]; first = true; }, orbit: (a, e) => { azT = a; elT = e; first = true; } };
-const fino = R.capabilities.maxTextureSize >= 8192 && Math.max(screen.width, screen.height) > 950 && !(navigator.deviceMemory < 4), rojo = t => { t.format = T.RedFormat; t.needsUpdate = true; return t; };
+const fino = !tactil && R.capabilities.maxTextureSize >= 8192 && Math.max(screen.width, screen.height) > 950 && !(navigator.deviceMemory < 4), rojo = t => { t.format = T.RedFormat; t.needsUpdate = true; return t; };
 Promise.all([tex(fino ? 'dia8k.jpg' : 'dia.jpg', true), tex(fino ? 'noche8k.jpg' : 'noche.jpg', false).then(rojo), tex('nubes.jpg', false).then(rojo), tex('logo-colegio.png', true)]).then(([a, b, c, l]) => {
   l.wrapS = T.ClampToEdgeWrapping; LOGO.m.map = l; LOGO.m.opacity = 1; LOGO.m.needsUpdate = true;
   document.querySelectorAll('[data-v]').forEach(o => o.setAttribute('aria-pressed', o.dataset.v === view)); sky.day.value = a; sky.night.value = b; sky.clouds.value = c; tablero(); window.__ready = true; if (window.__test) return;
