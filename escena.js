@@ -77,7 +77,10 @@ void main(){ vec3 d=normalize(rd); vec2 a=hit(d,RA),e=hit(d,1.); bool g=e.x>0.&&
  float ag=0.; if(!g){ float rr=length(cross(d,C)); if(dot(d,C)>0.) ag=exp(-pow((rr-1.008)*150.,2.)); } col+=vec3(.10,.28,.50)*ag*.30;
  o=vec4(col*tr+L,1.); }`
 });
-const skyMesh = new T.Mesh(new T.PlaneGeometry(2, 2), skyMat); skyMesh.frustumCulled = false; skyMesh.renderOrder = -10; scene.add(skyMesh);
+const skyMesh = new T.Mesh(new T.PlaneGeometry(2, 2), skyMat); skyMesh.frustumCulled = false; skyMesh.renderOrder = -10;
+// el cielo y la Tierra se calculan aparte, a su propia escala; Santa y los renos siempre van nitidos
+const cielo = new T.Scene(); cielo.add(skyMesh); let rtC = null, escC = movil ? .62 : tactil ? .7 : 1;
+const fondo = new T.Mesh(skyMesh.geometry, new T.ShaderMaterial({ uniforms: { a: { value: null } }, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: 'varying vec2 u;uniform sampler2D a;void main(){gl_FragColor=vec4(texture2D(a,u).rgb,1.);}' })); fondo.frustumCulled = false; fondo.renderOrder = -10; scene.add(fondo);
 /* ---------- Mallas ---------- */
 const dec = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
 const G = {};
@@ -176,10 +179,10 @@ const sled = new T.Group(); flight.add(sled);
 const santa = new T.Group(); santa.position.set(-.13, .68, 0); flight.add(santa);
 const head = new T.Group(); head.position.set(0, .9, 0); const armW = new T.Group(); armW.position.set(0, .77, -.28); santa.add(head, armW);
 const inHead = new T.Group(); inHead.position.y = -.9; head.add(inHead); const inArm = new T.Group(); inArm.position.set(0, -.77, .28); armW.add(inArm);
-const furS = shellMat(.026, 150, 12, '-.35,-.25,0.', '1.,1.,1.'), beardS = shellMat(.016, 210, 9, '-.2,-.9,0.', '1.,.16,1.');
-add(santa, G.coat, velvet); add(santa, G.fur, furBase); add(santa, inst(G.fur, 12), furS, false); add(santa, G.leather, leatherM);
-add(inArm, G.armCoat, velvet); add(inArm, G.armFur, furBase); add(inArm, inst(G.armFur, 12), furS, false); add(inArm, G.armMitt, leatherM);
-add(inHead, G.skin, skinM); add(inHead, G.beard, furBase); add(inHead, inst(G.beard, 9), beardS, false); add(inHead, G.hat, velvet); add(inHead, G.pom, furBase); add(inHead, inst(G.pom, 12), furS, false);
+const NF = movil ? 8 : 12, NB = movil ? 6 : 9, furS = shellMat(.026, 150, NF, '-.35,-.25,0.', '1.,1.,1.'), beardS = shellMat(.016, 210, NB, '-.2,-.9,0.', '1.,.16,1.');
+add(santa, G.coat, velvet); add(santa, G.fur, furBase); add(santa, inst(G.fur, NF), furS, false); add(santa, G.leather, leatherM);
+add(inArm, G.armCoat, velvet); add(inArm, G.armFur, furBase); add(inArm, inst(G.armFur, NF), furS, false); add(inArm, G.armMitt, leatherM);
+add(inHead, G.skin, skinM); add(inHead, G.beard, furBase); add(inHead, inst(G.beard, NB), beardS, false); add(inHead, G.hat, velvet); add(inHead, G.pom, furBase); add(inHead, inst(G.pom, NF), furS, false);
 { const b = add(santa, new T.TorusGeometry(.062, .013, 8, 4), gold); b.rotation.set(0, Math.PI / 2, 0); b.rotation.order = 'YXZ'; b.position.set(.425, .315, 0); }
 const eyes = [], lids = [];
 for (const s of [1, -1]) {
@@ -197,13 +200,13 @@ for (const s of [1, -1]) {
 const J = [[0, 1, 0], [.55, 1.08, 0], [.92, 1.47, 0]], FL = [[.42, .90, .115], [.42, .40, .13], [.405, .13, .13]], HL = [[-.44, .98, .10], [-.56, .43, .13], [-.50, .13, .13]];
 for (const [L, s] of [[FL, 1], [FL, -1], [HL, 1], [HL, -1]]) for (const p of L) J.push([p[0], p[1], p[2] * s]);
 const par = [-1, 0, 1, 0, 3, 4, 0, 6, 7, 0, 9, 10, 0, 12, 13];
-const deerShell = shellMat(.013, 170, 6, '-.9,-.5,0.', '.45,1.,1.', true), deerShellG = inst(G.deer, 6);
+const ND = movil ? 4 : 6, pelos = [], deerShell = shellMat(.013, 170, ND, '-.9,-.5,0.', '.45,1.,1.', true), deerShellG = inst(G.deer, ND);
 const herd = [];
 const pathY = x => .012 * x * x - .02, slope = x => Math.atan(.024 * x);
 const makeDeer = (x, z, ph, red) => {
   const g = new T.Group(); flight.add(g); const b = J.map(() => new T.Bone());
   b.forEach((o, i) => { const p = J[i], q = par[i] < 0 ? [0, 0, 0] : J[par[i]]; o.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (par[i] >= 0) b[par[i]].add(o); });
-  const m = new T.SkinnedMesh(G.deer, deerM), f = new T.SkinnedMesh(deerShellG, deerShell); m.add(b[0]); m.updateMatrixWorld(true); const sk = new T.Skeleton(b); m.bind(sk); f.bind(sk, m.matrixWorld);
+  const m = new T.SkinnedMesh(G.deer, deerM), f = new T.SkinnedMesh(deerShellG, deerShell); m.add(b[0]); m.updateMatrixWorld(true); const sk = new T.Skeleton(b); m.bind(sk); f.bind(sk, m.matrixWorld); f.visible = !movil || x < 6; pelos.push(f);
   m.castShadow = m.receiveShadow = f.receiveShadow = true; m.frustumCulled = f.frustumCulled = false; g.add(m, f);
   const h = new T.Group(); h.position.set(-.92, -1.47, 0); b[2].add(h); const an = add(h, G.antler, hornM); an.scale.setScalar(.8); an.position.set(.18, .32, 0);
   for (const s of [1, -1]) { const e = add(h, new T.SphereGeometry(.028, 18, 14), P({ color: 0x120a06, roughness: .08, clearcoat: 1, clearcoatRoughness: .02 }), false); e.position.set(1.043, 1.553, .073 * s); }
@@ -377,10 +380,10 @@ const down = pass('uniform float th;vec3 s(vec2 o){vec3 c=min(texture2D(a,u+o*px
 const upP = pass('void main(){vec3 c=texture2D(a,u).rgb*4.;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){if(i==0&&j==0)continue;c+=texture2D(a,u+vec2(float(i),float(j))*px).rgb*((i==0||j==0)?2.:1.);}gl_FragColor=vec4(c/16.*.82,1.);}', { a: { value: null }, px: { value: new T.Vector2() } }); upP.blending = T.AdditiveBlending; upP.transparent = true;
 const fin = pass(`uniform sampler2D b;uniform float ex,t;vec3 aces(vec3 v){v=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777)*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.432951)+.238081);return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*v,0.,1.);}
 void main(){vec3 c=texture2D(a,u).rgb+texture2D(b,u).rgb*.16;vec2 q=u-.5;c*=1.-dot(q,q)*.55;c=aces(c*ex*1.25);c=mix(vec3(dot(c,vec3(.3,.6,.1))),c,1.08);c=pow(max(c,0.),vec3(1./2.2));c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+t)*43758.5)-.5)/170.;gl_FragColor=vec4(c,1.);}`, { a: { value: null }, b: { value: null }, px: { value: new T.Vector2() }, ex: { value: 1 }, t: { value: 0 } });
-let pr = Math.min(devicePixelRatio || 1, movil ? 1.6 : tactil ? 1.5 : 2);
+let pr = Math.min(devicePixelRatio || 1, 2), nivel = 0;
 const size = () => {
   const w = ancho(), h = altoP(); R.setPixelRatio(pr); R.setSize(w, h, false); cam.aspect = w / h; const W = Math.max(2, w * pr | 0), H = Math.max(2, h * pr | 0);
-  main?.dispose(); mips.forEach(m => m.dispose()); main = new T.WebGLRenderTarget(W, H, { ...rtO, depthBuffer: true, samples: tactil ? 2 : 4 }); mips = []; for (let i = 1; i < 8 && (H >> i) > 4; i++) mips.push(new T.WebGLRenderTarget(Math.max(2, W >> i), H >> i, rtO)); dust.material.uniforms.px.value = H * .75; first = true;
+  main?.dispose(); mips.forEach(m => m.dispose()); main = new T.WebGLRenderTarget(W, H, { ...rtO, depthBuffer: true, samples: 4 }); mips = []; rtC?.dispose(); rtC = new T.WebGLRenderTarget(Math.max(2, W * escC | 0), Math.max(2, H * escC | 0), rtO); fondo.material.uniforms.a.value = rtC.texture; for (let i = 1; i < 8 && (H >> i) > 4; i++) mips.push(new T.WebGLRenderTarget(Math.max(2, W >> i), H >> i, rtO)); dust.material.uniforms.px.value = H * .75; first = true;
 };
 let rT; const cambia = () => { clearTimeout(rT); rT = setTimeout(size, 120); };
 addEventListener('orientationchange', cambia); const ojo = new ResizeObserver(cambia); size(); ojo.observe(canvas);
@@ -390,7 +393,9 @@ let ox = 0, oy = 0, oxT = 0, oyT = 0; const acomoda = () => { const w = ancho(),
   if (w / h < .95) { oxT = 0; oyT = T.MathUtils.clamp(((p.bottom + b.top) / 2 - h / 2) / h + (foco ? .06 : .02), -.12, .14); } else if (h < 520) { oxT = foco ? .06 : .13; oyT = foco ? -.02 : 0; } else { oxT = 0; oyT = .06; } };
 const draw = (m, t) => { quad.material = m; R.setRenderTarget(t); R.render(qs, qc); };
 const tmp = V();
-let waveT = 0, bank = 0;
+let waveT = 0, bank = 0, cuadro = 0;
+// si el equipo va lento se aligera el fondo, el pelaje y las sombras; la nitidez casi no se toca
+const aligera = () => { if (nivel >= 4) return false; nivel++; if (nivel === 1) escC *= .8; if (nivel === 2) pelos.forEach((f, i) => f.visible = f.visible && i === 0); if (nivel === 3) { escC *= .8; pr = Math.min(pr, movil ? 1.75 : 1.5); } if (nivel === 4) pr = Math.min(pr, movil ? 1.5 : 1.25); const f = first; size(); first = f; return true; };
 const frame = (t, dt) => {
   const k = first ? 1 : 1 - Math.exp(-dt * 2.6), kc = first ? 1 : 1 - Math.exp(-dt * 1.3);
   for (const q in luz) q === 'sun' ? now.sun.lerp(luz.sun, k) : now[q] += (luz[q] - now[q]) * k;
@@ -410,6 +415,7 @@ const frame = (t, dt) => {
   // sol
   const S = polar(now.az, now.el); sky.sun.value.copy(S); const lit = polar(luz === LUZ.noche ? -.6 : now.az, Math.max(now.el, luz === LUZ.noche ? .9 : .16)); sunL.position.copy(sunL.target.position).addScaledVector(lit, 20); sunL.color.copy(now.sun); sunL.intensity = now.si; key.intensity = now.key; rim.intensity = now.rim; hemi.intensity = now.hemi; lamp.intensity = 2.0 + Math.sin(t * 11) * .12 + Math.sin(t * 17.3) * .1;
   sky.t.value = t; dust.material.uniforms.t.value = t; sky.inv.value.copy(cam.projectionMatrixInverse); sky.camW.value.copy(cam.matrixWorld);
+  R.setRenderTarget(rtC); R.render(cielo, cam); if (nivel > 1) { R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = (++cuadro & 1) === 0; }
   R.setRenderTarget(main); R.clear(); R.render(scene, cam);
   let src = main; mips.forEach((m, i) => { down.uniforms.a.value = src.texture; down.uniforms.px.value.set(.5 / src.width, .5 / src.height); down.uniforms.th.value = i ? 0 : 1.0; draw(down, m); src = m; });
   for (let i = mips.length - 1; i > 0; i--) { upP.uniforms.a.value = mips[i].texture; upP.uniforms.px.value.set(1 / mips[i].width, 1 / mips[i].height); draw(upP, mips[i - 1]); }
@@ -460,13 +466,14 @@ const LN_ = ['alba', 'dia', 'noche'], LX = { alba: 'Amanecer', dia: 'Día', noch
 $('son').onclick = async () => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); await AC.resume(); } catch { return; } sonando = !sonando; $('son').setAttribute('aria-pressed', sonando); if (sonando) { clearInterval(reloj); reloj = setInterval(tocar, 200); tocar(); } };
 canvas.addEventListener('wheel', e => { endIntro(); e.preventDefault(); zT = T.MathUtils.clamp(zT * Math.exp(e.deltaY * .001), .6, 1.9); }, { passive: false });
 
-window.__s = { frame, dormir, acercar, rasca, juego, get dorm() { return dorm; }, tablero, toca, soltar, viaje: (m, v) => { modo = m; snap = true; if (m === 'tour') tau = v * TOTAL; else window.__skew = v - (Date.now() - T0) / 3600e3; }, set: (v, l) => { view = v; luz = LUZ[l]; first = true; }, orbit: (a, e) => { azT = a; elT = e; first = true; } };
+window.__s = { frame, aligera, info: () => [R.domElement.width, R.domElement.height, rtC.width, nivel], dormir, acercar, rasca, juego, get dorm() { return dorm; }, tablero, toca, soltar, viaje: (m, v) => { modo = m; snap = true; if (m === 'tour') tau = v * TOTAL; else window.__skew = v - (Date.now() - T0) / 3600e3; }, set: (v, l) => { view = v; luz = LUZ[l]; first = true; }, orbit: (a, e) => { azT = a; elT = e; first = true; } };
 const fino = !tactil && R.capabilities.maxTextureSize >= 8192 && Math.max(screen.width, screen.height) > 950 && !(navigator.deviceMemory < 4), rojo = t => { t.format = T.RedFormat; t.needsUpdate = true; return t; };
 Promise.all([tex(fino ? 'dia8k.jpg' : 'dia.jpg', true), tex(fino ? 'noche8k.jpg' : 'noche.jpg', false).then(rojo), tex('nubes.jpg', false).then(rojo), tex('logo-colegio.png', true)]).then(([a, b, c, l]) => {
   l.wrapS = T.ClampToEdgeWrapping; LOGO.m.map = l; LOGO.m.opacity = 1; LOGO.m.needsUpdate = true;
   sky.day.value = a; sky.night.value = b; sky.clouds.value = c; tablero(); window.__ready = true; if (window.__test) return;
-  let last = performance.now(), t = 0, slow = 0, n = 0;
+  let last = performance.now(), t = 0, n = 0, m0 = 0, mN = 0;
   R.setAnimationLoop(ms => { const dt = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms; t += dt; if (intro && t > 6) { intro = false; view = 'hero'; } frame(t, dt); if ((tUI += dt) > .12) { tUI = 0; tablero(); } if (!n++) msg.classList.add('off');
-    if (n > 20) { slow = slow * .95 + dt * .05; if (n % 60 === 0 && slow > .030 && pr > .7) { pr = Math.max(.65, pr * .8); const f = first; size(); first = f; slow = .02; } } });
+    // mide 3 segundos despues de arrancar; 30 cuadros por segundo es normal en ahorro de bateria
+    if (t > 4 && !document.hidden) { m0 += dt; mN++; if (m0 > 3) { const lento = m0 / mN > .043; m0 = -1.5; mN = 0; if (lento) aligera(); } } });
 }).catch(() => { msg.textContent = 'No se pudo cargar la Tierra. Recarga la página para intentarlo de nuevo.'; });
 }
