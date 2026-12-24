@@ -335,7 +335,7 @@ const puffs = t => nub.forEach(s => { const d = s.userData, f = calm ? d.a : (d.
 /* ---------- Regalos que caen ---------- */
 const caidos = []; let total = 0;
 const soltar = () => { const cs = [[0xb3121c, 0xffd27a], [0x0d6b3a, 0xf4f4f4], [0x1b4fa8, 0xffd27a], [0xf3ead8, 0xc4121c]][total++ % 4], g = regalo(flight, -.95, 1.95, .2, .27, .25, .27, cs[0], cs[1], total, .2);
-  caidos.push({ g, t: 0, v: V(-.5 + (total % 3) * .35, 2.5, 1.0) }); if (caidos.length > 14) flight.remove(caidos.shift().g); document.getElementById('giftT').textContent = `Regalo · ${total}`; tin(1318, .1); tin(1760, .1, .09); };
+  caidos.push({ g, t: 0, v: V(-.5 + (total % 3) * .35, 2.5, 1.0) }); if (caidos.length > 14) flight.remove(caidos.shift().g); document.getElementById('giftT').textContent = `Regalos ${total}`; tin(1318, .1); tin(1760, .1, .09); };
 const drops = dt => { for (let i = caidos.length; i--;) { const c = caidos[i]; c.t += dt; c.v.y -= 3 * dt; c.v.x -= .5 * dt; c.g.position.addScaledVector(c.v, dt); c.g.rotation.x += dt * 1.7; c.g.rotation.y += dt * 1.2; c.g.scale.setScalar(Math.max(.01, Math.min(1, (4.5 - c.t) / 1.6))); if (c.t > 4.5) { flight.remove(c.g); caidos.splice(i, 1); } } };
 
 /* ---------- Musica: cajita con Jingle Bells (1857) y cascabeles ---------- */
@@ -346,7 +346,9 @@ const E_ = 659.3, F_ = 698.5, G_ = 784, C_ = 523.3, D_ = 587.3, NOTAS = [[E_, 1]
 const tocar = () => { if (!sonando || document.hidden) { tnext = 0; return; } if (tnext < AC.currentTime) tnext = AC.currentTime + .1; while (tnext < AC.currentTime + .6) { const [f, b] = NOTAS[paso++ % NOTAS.length], at = tnext - AC.currentTime; tin(f * 2, .045, at, 1.4); for (let i = 0; i < b * 2; i++) casc(at + i * .165); tnext += b * .33; } };
 
 /* ---------- Tablero y mapa ---------- */
-document.getElementById('ver').onclick = e => { const c = document.getElementById('panel').classList.toggle('mini'); e.currentTarget.setAttribute('aria-expanded', !c); e.currentTarget.setAttribute('aria-label', c ? 'Mostrar mapa' : 'Ocultar mapa'); };
+const mapaListo = () => requestAnimationFrame(() => tablero());
+if (Math.min(ancho(), altoP()) < 600) { document.getElementById('panel').classList.add('mini'); document.getElementById('ver').setAttribute('aria-expanded', 'false'); document.getElementById('ver').setAttribute('aria-label', 'Mostrar mapa'); }
+document.getElementById('ver').onclick = e => { const c = document.getElementById('panel').classList.toggle('mini'); mapaListo(); e.currentTarget.setAttribute('aria-expanded', !c); e.currentTarget.setAttribute('aria-label', c ? 'Mostrar mapa' : 'Ocultar mapa'); };
 const $ = i => document.getElementById(i), mapa = $('mapa'), mx = mapa.getContext('2d'); let base = null, tUI = 0;
 const LA1 = 90, LA0 = -40; const xy = (n, w, h) => [(Math.atan2(n.x, n.z) / (2 * Math.PI) + .5) * w, (LA1 - Math.asin(T.MathUtils.clamp(n.y, -1, 1)) / rad) / (LA1 - LA0) * h];
 const pintaMapa = () => {
@@ -415,8 +417,8 @@ const frame = (t, dt) => {
 };
 
 /* ---------- Controles ---------- */
-const press = b => { for (const o of b.parentNode.children) o.setAttribute('aria-pressed', o === b); };
-document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { endIntro(); foco = false; pintaJuego(); view = b.dataset.v; azT = elT = 0; zT = 1; press(b); });
+const TOMAS = ['hero', 'close', 'wide'], TN = { hero: 'Trineo', close: 'Santa de cerca', wide: 'Vista panorámica' }, aviso = q => decir(q, ancho() / 2, altoP() - 130);
+document.getElementById('toma').onclick = () => { endIntro(); foco = false; pintaJuego(); view = TOMAS[(TOMAS.indexOf(view) + 1) % 3]; azT = elT = 0; zT = 1; aviso(TN[view]); };
 const pts = new Map(); let pinch = 0;
 canvas.onpointerdown = e => { endIntro(); canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; };
 canvas.onpointermove = e => { const p = pts.get(e.pointerId);
@@ -433,7 +435,7 @@ const ray = new T.Raycaster(), toca = (x, y) => { ray.setFromCamera(new T.Vector
 let ult = null, espera = 10, avance = 0, sueno = 0, puntos = 0, previo = -1, chispa = 0;
 const tarj = $('juego'), POS = [0, 2, 4, 6, 8];
 const enfoque = () => { const d = dorm, y = pathY(d.x), al = cam.aspect < .95; return { t: V(d.x + (al ? .38 : .30), y + (al ? .55 : .72), d.z + .95), p: V(d.x + (al ? 2.3 : 2.15), y + 1.55, d.z + (al ? 5.3 : 4.3)), f: al ? 46 : 40 }; };
-const pintaJuego = () => { tarj.classList.toggle('on', !!dorm); tarj.classList.toggle('cerca', foco); document.body.classList.toggle('rascando', foco && !!dorm); document.body.classList.toggle('durmiendo', !!dorm); if (!dorm) return; const n = RN[herd.indexOf(dorm)]; $('jt').textContent = foco ? `¡Rasca a ${n}!` : `¡${n} se quedó dormido!`; $('js').textContent = foco ? 'Pasa el dedo o el mouse sobre el reno, o toca el botón varias veces' : 'Ráscalo para que despierte y siga el viaje'; $('jb').textContent = foco ? '¡Rasca, rasca!' : 'Rascar al reno'; };
+const pintaJuego = () => { tarj.classList.toggle('on', !!dorm); tarj.classList.toggle('cerca', foco); document.body.classList.toggle('rascando', foco && !!dorm); document.body.classList.toggle('durmiendo', !!dorm); if (!dorm) return; const n = RN[herd.indexOf(dorm)]; $('jt').textContent = foco ? `¡Rasca a ${n}!` : `¡${n} se durmió!`; $('js').textContent = foco ? 'Pasa el dedo o el mouse sobre el reno, o toca el botón varias veces' : 'Ráscalo para que despierte y siga el viaje'; $('jb').textContent = foco ? '¡Rasca!' : 'Despertar'; };
 const dormir = i => { if (dorm) return; if (i === undefined) { do i = POS[Math.random() * POS.length | 0]; while (i === previo); } previo = i; dorm = herd[i]; avance = 0; sueno = 0; $('jp').style.width = '0%'; tin(523, .08, 0, 1.6); tin(392, .08, .3, 1.8); pintaJuego(); };
 const acercar = () => { if (!dorm || foco) return; endIntro(); foco = true; azT = elT = 0; zT = 1; pintaJuego(); };
 const corazon = (x, y) => { const e = document.createElement('i'); e.className = 'cor'; e.style.left = x + (Math.random() * 50 - 25) + 'px'; e.style.top = y - 10 + 'px'; e.style.setProperty('--g', (Math.random() * 60 - 30) + 'deg'); e.style.color = ['#ff4d63', '#ffd05c', '#fff'][Math.random() * 3 | 0]; document.body.append(e); setTimeout(() => e.remove(), 1000); };
@@ -450,10 +452,11 @@ const juego = (t, dt) => {
 const sobre = (x, y) => { ray.setFromCamera(new T.Vector2(x / ancho() * 2 - 1, 1 - y / altoP() * 2), cam); return !!dorm && ray.intersectObject(zonas[2 + herd.indexOf(dorm)], false).length > 0; };
 let ini = null; canvas.addEventListener('pointerdown', e => { ini = pts.size > 1 ? null : [e.clientX, e.clientY]; });
 canvas.onpointerup = canvas.onpointercancel = e => { pts.delete(e.pointerId); pinch = 0; if (e.type === 'pointerup' && ini && Math.hypot(e.clientX - ini[0], e.clientY - ini[1]) < 8) toca(e.clientX, e.clientY); };
-const ponModo = m => { modo = m; snap = true; if (m === 'tour') tau = 0; document.querySelectorAll('[data-m]').forEach(o => o.setAttribute('aria-pressed', o.dataset.m === m)); tablero(); };
-document.querySelectorAll('[data-m]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.m === modo); b.onclick = () => ponModo(b.dataset.m); });
+const pintaModo = () => { $('modoT').textContent = modo === 'tour' ? 'En vivo' : 'Recorrido'; $('modo').setAttribute('aria-label', modo === 'tour' ? 'Ver a Santa en vivo' : 'Ver el recorrido completo'); };
+const ponModo = m => { modo = m; snap = true; if (m === 'tour') tau = 0; pintaModo(); tablero(); };
+pintaModo(); $('modo').onclick = () => { ponModo(modo === 'tour' ? 'vivo' : 'tour'); aviso(modo === 'tour' ? 'Recorrido completo' : 'Santa en vivo'); };
 $('gift').onclick = soltar; const pos = $('pos'); pos.oninput = () => { mano = true; tau = pos.value / 1000 * TOTAL; }; pos.onchange = () => { mano = false; };
-const LN_ = ['alba', 'dia', 'noche'], LX = { alba: 'Amanecer', dia: 'Día', noche: 'Noche' }; $('luz').onclick = () => { const n = LN_[(LN_.findIndex(q => LUZ[q] === luz) + 1) % 3]; luz = LUZ[n]; $('luzT').textContent = LX[n]; };
+const LN_ = ['alba', 'dia', 'noche'], LX = { alba: 'Amanecer', dia: 'Día', noche: 'Noche' }; $('luz').onclick = () => { const n = LN_[(LN_.findIndex(q => LUZ[q] === luz) + 1) % 3]; luz = LUZ[n]; aviso(LX[n]); };
 $('son').onclick = async () => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); await AC.resume(); } catch { return; } sonando = !sonando; $('son').setAttribute('aria-pressed', sonando); if (sonando) { clearInterval(reloj); reloj = setInterval(tocar, 200); tocar(); } };
 canvas.addEventListener('wheel', e => { endIntro(); e.preventDefault(); zT = T.MathUtils.clamp(zT * Math.exp(e.deltaY * .001), .6, 1.9); }, { passive: false });
 
@@ -461,9 +464,9 @@ window.__s = { frame, dormir, acercar, rasca, juego, get dorm() { return dorm; }
 const fino = !tactil && R.capabilities.maxTextureSize >= 8192 && Math.max(screen.width, screen.height) > 950 && !(navigator.deviceMemory < 4), rojo = t => { t.format = T.RedFormat; t.needsUpdate = true; return t; };
 Promise.all([tex(fino ? 'dia8k.jpg' : 'dia.jpg', true), tex(fino ? 'noche8k.jpg' : 'noche.jpg', false).then(rojo), tex('nubes.jpg', false).then(rojo), tex('logo-colegio.png', true)]).then(([a, b, c, l]) => {
   l.wrapS = T.ClampToEdgeWrapping; LOGO.m.map = l; LOGO.m.opacity = 1; LOGO.m.needsUpdate = true;
-  document.querySelectorAll('[data-v]').forEach(o => o.setAttribute('aria-pressed', o.dataset.v === view)); sky.day.value = a; sky.night.value = b; sky.clouds.value = c; tablero(); window.__ready = true; if (window.__test) return;
+  sky.day.value = a; sky.night.value = b; sky.clouds.value = c; tablero(); window.__ready = true; if (window.__test) return;
   let last = performance.now(), t = 0, slow = 0, n = 0;
-  R.setAnimationLoop(ms => { const dt = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms; t += dt; if (intro && t > 6) { intro = false; view = 'hero'; press(document.querySelector('[data-v=hero]')); } frame(t, dt); if ((tUI += dt) > .12) { tUI = 0; tablero(); } if (!n++) msg.classList.add('off');
+  R.setAnimationLoop(ms => { const dt = Math.min(.1, Math.max(0, (ms - last) / 1000)); last = ms; t += dt; if (intro && t > 6) { intro = false; view = 'hero'; } frame(t, dt); if ((tUI += dt) > .12) { tUI = 0; tablero(); } if (!n++) msg.classList.add('off');
     if (n > 20) { slow = slow * .95 + dt * .05; if (n % 60 === 0 && slow > .030 && pr > .7) { pr = Math.max(.65, pr * .8); const f = first; size(); first = f; slow = .02; } } });
 }).catch(() => { msg.textContent = 'No se pudo cargar la Tierra. Recarga la página para intentarlo de nuevo.'; });
 }
