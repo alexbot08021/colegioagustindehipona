@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<title>Santa rumbo a Coatzintla</title>
+<meta name="claude:search" content="Rastreador navideño de Santa Claus en 3D: su trineo, con el logo del Colegio Agustín de Hipona, viaja del Polo Norte a Coatzintla, Veracruz, con 14 paradas por el mundo y llegada cerca de la 1:00 a. m. Se sigue en vivo o en recorrido rápido, con mapa, y se puede tocar a Santa y a los renos, soltar regalos y jugar a rascar al reno que se duerme para despertarlo.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#02050d;color:#fff;overflow:hidden;font:600 15px/1.3 "Avenir Next","Segoe UI",system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#abajo{position:fixed;inset:auto 0 0;padding:0 14px 16px;display:grid;gap:12px;justify-items:center;pointer-events:none}
+#ui{display:flex;flex-wrap:wrap;gap:10px 14px;justify-content:center;align-items:center}
+#ui div{display:flex;pointer-events:auto}
+button{border:0;font:inherit;font-weight:800;cursor:pointer;color:#fff;transition:transform .12s}
+button:active{transform:translateY(4px)}
+button svg{width:30px;height:30px;fill:currentColor;flex:none}
+.acc{gap:10px}
+.acc button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:66px;padding:0 22px;border-radius:22px;font-size:20px;border:3px solid #fff}
+.rojo{background:#d9101f;box-shadow:0 6px 0 #7d0710}.verde{background:#0c8a45;box-shadow:0 6px 0 #05502a}.oro{background:#ffc02e;box-shadow:0 6px 0 #a86c00;color:#3c2400}
+.verde[aria-pressed=true]{background:#fff;color:#0c7a3e;border-color:#0c8a45}
+.sel{background:#0a1a3cdd;border:2px solid #ffffff59;border-radius:20px;padding:4px}
+.sel button{min-height:50px;padding:0 17px;border-radius:15px;background:none;font-size:17px}
+.sel button[aria-pressed=true]{background:#fff;color:#a30a16}
+button:focus-visible,#pos:focus-visible{outline:4px solid #6fd0ff;outline-offset:2px}
+#juego{display:none;pointer-events:auto;align-items:center;gap:18px;padding:14px 18px 18px;border-radius:26px;background:#fff;color:#2a1210;border:4px solid #ffc02e;max-width:620px}
+#juego.on{display:flex;animation:salta .5s cubic-bezier(.3,1.6,.5,1)}
+#juego h2{margin:0;font-size:24px;line-height:1.1;font-weight:900;color:#b80d1b}#juego p{margin:4px 0 0;font-size:15px;font-weight:600}
+#barra{height:16px;margin-top:9px;border-radius:8px;background:#f0dcd6;overflow:hidden;visibility:hidden}.cerca #barra{visibility:visible}
+#jp{display:block;height:100%;width:0;border-radius:8px;background:#0c8a45;transition:width .12s}
+#jb{flex:none;min-height:72px;padding:0 24px;border-radius:24px;font-size:21px;background:#d9101f;box-shadow:0 6px 0 #7d0710;animation:late 1s infinite alternate ease-in-out}
+@keyframes late{to{transform:scale(1.06)}}@keyframes salta{from{transform:translateY(60px) scale(.8);opacity:0}}
+.rascando #c{cursor:pointer}.rascando .sel{display:none!important}
+.cor{position:fixed;width:26px;height:24px;pointer-events:none;background:currentColor;clip-path:path("M13 24C5 17 0 13 0 7a7 7 0 0 1 13-3.500A7 7 0 0 1 26 7c0 6-5 10-13 17z");animation:sube 1s ease-out forwards}
+@keyframes sube{from{transform:scale(.5)}to{transform:translateY(-110px) rotate(var(--g)) scale(1.25);opacity:0}}
+@media(prefers-reduced-motion:reduce){*,.cor{animation:none!important;transition:none!important}}
+#panel{position:fixed;top:14px;left:14px;width:min(318px,calc(100vw - 28px));padding:12px 14px 10px;background:#050b18c4;border-radius:16px;font-weight:500}
+#panel h1{margin:0;font-size:21px;line-height:1.15;font-weight:700}
+#panel p{margin:3px 0 0;font-size:14px;color:#dbe6f7;font-variant-numeric:tabular-nums}
+#panel canvas{position:static;height:auto;aspect-ratio:360/130;margin-top:9px;border-radius:8px;cursor:default;touch-action:auto}
+#pos{width:100%;height:30px;margin:4px 0 -4px;accent-color:#ffb938;display:block}#pos[hidden]{display:none}
+#panel #marca{color:#ffd05c;font-weight:800}
+#globo{position:fixed;transform:translate(-50%,-100%) scale(.8);background:#fff;color:#7a0d12;padding:9px 16px;border-radius:20px;font-size:18px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center;max-width:240px}
+#globo.on{opacity:1;transform:translate(-50%,-100%)}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:#02050d;transition:opacity 1s;pointer-events:none;font-size:18px}
+#load.off{opacity:0}
+@media(max-width:600px){#panel{width:calc(100vw - 28px)}#panel h1{font-size:18px}#panel p{font-size:13px}
+#abajo{padding:0 10px 12px}#ui{gap:9px;width:100%}.rascando #ui,.rascando #mapa,.rascando #pos,.rascando #l1,.rascando #l2{display:none}.acc{width:100%;gap:8px}.acc button{flex:1 1 0;flex-direction:column;gap:2px;min-height:70px;padding:4px;font-size:16px}
+.sel button{min-height:44px;padding:0 14px;font-size:15px}
+#juego{flex-direction:column;align-items:stretch;gap:12px;text-align:center;width:100%;padding:12px 14px 16px}#juego h2{font-size:21px}#juego p{font-size:14px}#jb{min-height:62px}}
+</style></head><body>
+<canvas id="c" aria-label="Santa Claus volando en su trineo con sus renos sobre el planeta Tierra"></canvas>
+<section id="panel" aria-label="Viaje de Santa">
+<h1 id="tit">Santa rumbo a Coatzintla</h1>
+<p id="l1"></p><p id="l2">Llega a Coatzintla, Veracruz, a la 1:00 a. m. aprox.</p>
+<p id="marca" hidden>Renos despertados: <b id="jn">0</b></p>
+<canvas id="mapa" role="img" aria-label="Mapa con la ruta del Polo Norte a Coatzintla"></canvas>
+<input id="pos" type="range" min="0" max="1000" value="0" aria-label="Avanzar en el recorrido">
+</section>
+<div id="globo" role="status"></div>
+<div id="abajo">
+<section id="juego" aria-live="polite">
+<div><h2 id="jt"></h2><p id="js"></p><div id="barra"><b id="jp"></b></div></div>
+<button id="jb">Rascar al reno</button>
+</section>
+<div id="ui">
+<div class="acc" role="group" aria-label="Juega"><button id="gift" class="rojo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v4H3zM5 13h6v8H5zM13 13h6v8h-6zM12 7C9 7 6 6 6 4s4-2 6 3c2-5 6-5 6-3s-3 3-6 3z"/></svg><span id="giftT">Regalo</span></button><button id="son" class="verde" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l11-2v13.500a3.500 3.500 0 1 1-2-3.100V6.500L11 7.800v10.700a3.500 3.500 0 1 1-2-3.100z"/></svg><span>Música</span></button><button id="luz" class="oro" aria-label="Cambiar la luz"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4 5.400L5.400 4l2.800 2.800-1.400 1.400zM15.800 17.200l1.400-1.400L20 18.600 18.600 20zM4 18.600l2.800-2.800 1.400 1.400L5.400 20zM15.800 6.800L18.600 4 20 5.400l-2.800 2.800z"/></svg><span id="luzT">Amanecer</span></button></div>
+<div class="sel" role="group" aria-label="Viaje"><button data-m="vivo">En vivo</button><button data-m="tour">Ver recorrido</button></div>
+<div class="sel" role="group" aria-label="Toma"><button data-v="hero" aria-pressed="false">Trineo</button><button data-v="close" aria-pressed="true">Santa</button><button data-v="wide" aria-pressed="false">Panorámica</button></div>
+</div></div>
+<div id="load">Preparando el trineo…</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
+<script src="modelos.js"></script>
+<script src="escena.js"></script>
+</body></html>
